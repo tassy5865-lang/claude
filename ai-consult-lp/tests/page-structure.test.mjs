@@ -299,3 +299,10 @@ test('orbs are still by default and move only when motion.js marks the hero live
   assert.match(css, /\.hero \.orb \{[^}]*animation-play-state:\s*paused/);
   assert.match(css, /\.hero\.is-live \.orb \{[^}]*animation-play-state:\s*running/);
 });
+
+// 2026-12-21 見た目の仕上げ: 実績の後に相談導線を置く(LINEの相談先は1つ)
+test('works section ends with a consult call-to-action to the same LINE link', () => {
+  const works = html.match(/<section id="works"[\s\S]*?<\/section>/)[0];
+  assert.match(works, /<aside class="mid-cta[\s\S]*?https:\/\/lin\.ee\/5SAPZeC[\s\S]*?<\/aside>/);
+  assert.match(works, /相談・お見積もりは無料/);
+});
