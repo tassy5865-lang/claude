@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -312,6 +313,9 @@ test('LINE QR image is the LINE-official one and the old profile QR is gone', ()
   assert.match(html, /<img class="qr" src="assets\/line-official-qr\.png"/);
   assert.ok(existsSync(new URL('../assets/line-official-qr.png', import.meta.url)));
   assert.ok(!existsSync(new URL('../assets/profile-qr.png', import.meta.url)));
+  // 画像の中身: 2026-12-21 に https://lin.ee/5SAPZeC を読み取って確認した版。QRを作り直したらここも更新する(ボタンの宛先と必ず同じに)
+  const sha = (f) => createHash('sha256').update(readFileSync(new URL(f, import.meta.url))).digest('hex');
+  assert.equal(sha('../assets/line-official-qr.png'), '2d8c4742eeb78b27efb5403d9091c9bdbeb2fffd870ba004e332320d9ab0c6a0');
 });
 
 test('OGP card copy does not promise operation beyond delivery', () => {
@@ -319,6 +323,14 @@ test('OGP card copy does not promise operation beyond delivery', () => {
   assert.doesNotMatch(py, /運用まで/);
   assert.match(py, /設計から公開まで/);
   assert.match(html, /social-card\.png\?v=2/);
+  // 生成済みPNGが、文言を直したあとに作り直した版であること(スクリプトだけ直して画像を忘れる事故の検出)
+  const sha = createHash('sha256').update(readFileSync(new URL('../assets/social-card.png', import.meta.url))).digest('hex');
+  assert.equal(sha, '3c5cb8741d9c30a0aee0f40a977c21036b2b5b5c57c95aa5e236e51561665230');
+});
+
+test('mid-cta form link goes straight to the form', () => {
+  assert.match(html, /<aside class="mid-cta[\s\S]*?href="#contact-form"[\s\S]*?<\/aside>/);
+  assert.match(html, /<form id="contact-form"/);
 });
 
 test('form fields are readable: 16px input text and visible borders', () => {

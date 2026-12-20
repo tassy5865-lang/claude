@@ -234,3 +234,26 @@ test('pending storage keeps no name, email or message text', async () => {
   assert.ok(saved.length > 0);
   for (const text of ['山田', 'a@example.com', '相談です']) assert.ok(!saved.includes(text), text);
 });
+
+// codex 再採点(2026-12-21): 旧版が保存した平文は、受付IDを保ったまま指紋に置き換える(移行で二重登録しない)
+test('old plaintext pending entry is migrated: same request id, no plaintext left', async () => {
+  const storage = new Map();
+  const oldKey = JSON.stringify(['山田', 'a@example.com', '相談です']);
+  storage.set('nexsist-form-pending', JSON.stringify({ key: oldKey, id: 'old-id-1' }));
+  const h = harness(() => reply({ ok: true }), storage);
+  assert.ok(!(storage.get('nexsist-form-pending') || '').includes('山田'));
+  await h.submit();
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.sent[0].requestId, 'old-id-1');
+});
+
+test('hidden field cleared then retried is sent normally', async () => {
+  const h = harness(() => reply({ ok: true }));
+  h.fields.website = 'autofilled';
+  h.elements.website.value = 'autofilled';
+  await h.submit();
+  h.fields.website = '';
+  await h.submit();
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.resets, 1);
+});

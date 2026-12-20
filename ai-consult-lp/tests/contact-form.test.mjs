@@ -365,6 +365,6 @@ test('no saved id and no active spreadsheet: the post fails loudly instead of re
   const { post, rows } = load({ noActiveSheet: true });
   let result;
   try { result = post(ok); } catch (e) { result = { threw: String(e.message) }; }
-  assert.notDeepEqual(result, { ok: true });
+  assert.deepEqual(result, { ok: false, error: 'storage_unavailable' });
   assert.equal(rows.length, 0);
 });

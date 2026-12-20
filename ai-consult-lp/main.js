@@ -22,6 +22,8 @@ function describeResult(result) {
       }
       case "too_long":
         return { ok: false, clear: false, field: ["name", "email", "message"].includes(result.body.field) ? result.body.field : undefined, text: "入力が長すぎるため受け付けられませんでした。入力内容はそのまま残しているので、短くして再度お送りください。" };
+      case "storage_unavailable":
+        return { ok: false, clear: false, text: "受付の保存先に問題があり、受け付けられていません。入力内容は残しています。お手数ですが、LINEからご連絡ください。" };
       case "busy":
         return { ok: false, clear: false, text: "ただいま送信が集中しています。少し時間をおいて再度お送りいただくか、LINEからご連絡ください。" };
       default:
@@ -62,7 +64,14 @@ const PENDING_KEY = "nexsist-form-pending";
 function loadPending() {
   try {
     const v = JSON.parse(window.sessionStorage.getItem(PENDING_KEY) || "null");
-    return v && typeof v.key === "string" && typeof v.id === "string" ? v : null;
+    if (!v || typeof v.key !== "string" || typeof v.id !== "string") return null;
+    // 旧版は入力そのもの(JSON配列の文字列)を保存していた。受付IDは保ったまま指紋に置き換え、平文を残さない
+    if (v.key.charAt(0) === "[") {
+      const migrated = { key: fingerprint(v.key), id: v.id };
+      savePending(migrated);
+      return migrated;
+    }
+    return v;
   } catch (e) {
     return null;
   }

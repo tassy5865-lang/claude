@@ -292,7 +292,12 @@ function doPost(e) {
     const hour = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyyMMddHH");
     const day = hour.slice(0, 8);
     const cache = CacheService.getScriptCache();
-    sheet = getSheet_();
+    try {
+      sheet = getSheet_();
+    } catch (err) {
+      console.error("保存先を開けませんでした: " + err);
+      return reply_({ ok: false, error: "storage_unavailable" });
+    }
     if (requestId && (cache.get("req:" + requestId) || hasRequestId_(sheet, requestId))) {
       return reply_({ ok: true, duplicate: true });
     }

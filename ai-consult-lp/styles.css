@@ -442,3 +442,5 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .contact-form input::placeholder, .contact-form textarea::placeholder { color: rgba(236, 236, 255, 0.62); opacity: 1; }
 .mid-cta-text span .text-link { display: inline; }
 @media (max-width: 640px) { .sub-br { display: none; } }
+.mid-cta-text span .text-link { text-decoration: underline; text-underline-offset: 3px; }
+.case-note { font-size: 13px; color: var(--muted); margin: 8px 0 10px; }
