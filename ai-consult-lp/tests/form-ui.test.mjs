@@ -213,3 +213,24 @@ test('blank-only message is not sent and focuses the message field', async () =>
   assert.match(h.status.textContent, /相談内容/);
   assert.equal(h.button.disabled, false);
 });
+
+// codex(gpt-6.3-astra) 2026-12-21: 見えない欄が埋まっていたら送らず(成功表示もせず)、押し直しを案内する
+test('filled hidden field is not sent, not shown as success, and is cleared for a retry', async () => {
+  const h = harness(() => reply({ ok: true }));
+  h.fields.website = 'autofilled';
+  h.elements.website.value = 'autofilled';
+  await h.submit();
+  assert.equal(h.sent.length, 0);
+  assert.equal(h.resets, 0);
+  assert.equal(h.status.dataset.state, 'error');
+  assert.equal(h.elements.website.value, '');
+});
+
+// codex(gpt-6.3-astra) 2026-12-21 中: 受付ID用の一時保存に、氏名・メール・本文そのものを残さない
+test('pending storage keeps no name, email or message text', async () => {
+  const h = harness(() => { throw new TypeError('network'); });
+  await h.submit();
+  const saved = [...h.storage.values()].join('');
+  assert.ok(saved.length > 0);
+  for (const text of ['山田', 'a@example.com', '相談です']) assert.ok(!saved.includes(text), text);
+});

@@ -249,8 +249,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .contact-form { display: grid; gap: 14px; }
 .contact-form label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .contact-form input, .contact-form textarea {
-  width: 100%; font: inherit; color: var(--text);
-  background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px;
+  width: 100%; font: inherit; font-size: 16px; color: var(--text);
+  background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 12px;
   padding: 12px 14px; transition: border-color .2s, box-shadow .2s;
 }
 .contact-form input:focus, .contact-form textarea:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2); }
@@ -437,3 +437,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .mid-cta-text strong { display: block; font-size: 18px; }
 .mid-cta-text span { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; }
 @media (max-width: 640px) { .mid-cta { padding: 20px; } .mid-cta .btn { width: 100%; text-align: center; } }
+
+/* 2026-12-21 codex(gpt-6.3-astra)指摘: 入力例の文字を読める濃さに、狭い画面では強制改行を外す */
+.contact-form input::placeholder, .contact-form textarea::placeholder { color: rgba(236, 236, 255, 0.62); opacity: 1; }
+.mid-cta-text span .text-link { display: inline; }
+@media (max-width: 640px) { .sub-br { display: none; } }

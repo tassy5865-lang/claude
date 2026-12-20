@@ -39,10 +39,21 @@ const RESEND = {
 // 通知メールの宛先。空のままなら、このスクリプトを実行するアカウント（デプロイした本人）に送る。
 // 別のアドレスに送りたいときだけ設定する（例: "you@example.com"）。
 const NOTIFY_TO = "";
-const MAIL_SENDER_NAME = "AIコンサルLP";
+const MAIL_SENDER_NAME = "Nexsist";
+
+// 保存先のスプレッドシート。setup() で控えたIDを優先し、無ければ紐づいたシートを使う
+// (Webアプリ実行時は「紐づいたシート」を取れないことがあるため、IDで明示して安定させる)
+const SHEET_ID_PROP = "CONTACT_SHEET_ID";
+function spreadsheet_() {
+  const id = PropertiesService.getScriptProperties().getProperty(SHEET_ID_PROP);
+  if (id) return SpreadsheetApp.openById(id);
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (!active) throw new Error("保存先のスプレッドシートが見つかりません。エディタで setup() を実行してください");
+  return active;
+}
 
 function getSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = spreadsheet_();
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = ss.insertSheet(SHEET_NAME);
@@ -141,6 +152,8 @@ function installResendTrigger() {
 
 // 初回に1回だけ手動実行して、権限承認と見出し行の作成を済ませる
 function setup() {
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) PropertiesService.getScriptProperties().setProperty(SHEET_ID_PROP, active.getId());
   getSheet_();
 }
 
@@ -249,8 +262,9 @@ function doPost(e) {
   }
   if (!data || typeof data !== "object") return reply_({ ok: false, error: "bad_request" });
 
-  // ハニーポット: 人には見えない欄に入力があれば、ボットとみなして何も保存・通知しない
-  if (data.website) return reply_({ ok: true });
+  // ハニーポット: 人には見えない欄に入力があれば、何も保存・通知しない。
+  // 成功とは答えない(ブラウザの自動入力で埋まった人に「受け付けた」と誤表示して問い合わせを失わないため)
+  if (data.website) return reply_({ ok: false, error: "rejected" });
 
   const fields = { name: field_(data.name, LIMITS.name), email: field_(data.email, LIMITS.email), message: field_(data.message, LIMITS.message) };
   for (const k of ["name", "email", "message"]) {

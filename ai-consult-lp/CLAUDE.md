@@ -48,3 +48,8 @@
 ## 状態
 - 2026-11-14 Nexsist としてリニューアル公開（PR #22〜#27）
 - 2026-11-15〜22 codex 厳格評価の改善（PR #28・#34）とヒーローのアニメーションを公開済み、本番GASも更新済み。残りはスマホ実機での負荷・電池確認。評価の経過は `docs/ai-consult-lp-codex-review-2026-11-14.md`
+
+## 2026-12-21 codex(gpt-6.3-astra)指摘の修正(ブランチ feature/lp-codex-63-fixes、未公開)
+- 72点(要修正)。高4件: LINE用QR(旧 profile-qr.png は自己紹介HPを指していた→ `line-official-qr.png` に差し替え)、OGP画像の「運用まで」→「公開まで」、ハニーポットでok:trueを返さない(フォームは見えない欄が埋まると送らず押し直しを案内)、GASの保存先をIDで明示(`CONTACT_SHEET_ID`)。
+- **GASの貼り直しが必要**: `gas/contact-form.gs` を貼り→ `setup` を1回実行(IDが保存される)→新バージョンでデプロイ。`NOTIFY_TO` は入れ直す。
+- 受付ID用の一時保存は入力本文でなく指紋(数値)のみ。入力欄の文字16px・枠線/入力例の濃さ改善。

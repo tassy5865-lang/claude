@@ -2,7 +2,7 @@
 // 実行: node --test ai-consult-lp/tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -39,7 +39,7 @@ test('brand and meta are Nexsist', () => {
   assert.ok(ld['@graph'].some((n) => n['@type'] === 'Person' && n.name === '田代 裕貴'));
 });
 
-test('four services and works are present', () => {
+test('five services and works are present', () => {
   for (const s of ['ホームページ制作', '予約システム', 'LINE公式・Lステップ構築', 'Threads投稿の自動化構築', 'AIツール開発・業務自動化']) assert.ok(html.includes(s), s);
   assert.ok(html.includes('https://tassy5865-lang.github.io/kohaku-site/'));
   assert.ok(html.includes('https://tassy5865-lang.github.io/claude/kohaku-booking/index.html'));
@@ -305,4 +305,24 @@ test('works section ends with a consult call-to-action to the same LINE link', (
   const works = html.match(/<section id="works"[\s\S]*?<\/section>/)[0];
   assert.match(works, /<aside class="mid-cta[\s\S]*?https:\/\/lin\.ee\/5SAPZeC[\s\S]*?<\/aside>/);
   assert.match(works, /相談・お見積もりは無料/);
+});
+
+// codex(gpt-6.3-astra) 2026-12-21 高: QRはLINEボタンと同じ宛先、OGP画像は本文の提供範囲(公開まで)と一致させる
+test('LINE QR image is the LINE-official one and the old profile QR is gone', () => {
+  assert.match(html, /<img class="qr" src="assets\/line-official-qr\.png"/);
+  assert.ok(existsSync(new URL('../assets/line-official-qr.png', import.meta.url)));
+  assert.ok(!existsSync(new URL('../assets/profile-qr.png', import.meta.url)));
+});
+
+test('OGP card copy does not promise operation beyond delivery', () => {
+  const py = readFileSync(new URL('../assets/build-og-card.py', import.meta.url), 'utf8');
+  assert.doesNotMatch(py, /運用まで/);
+  assert.match(py, /設計から公開まで/);
+  assert.match(html, /social-card\.png\?v=2/);
+});
+
+test('form fields are readable: 16px input text and visible borders', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.contact-form input, \.contact-form textarea \{[^}]*font-size: 16px/);
+  assert.match(css, /rgba\(255, 255, 255, 0\.45\)/);
 });

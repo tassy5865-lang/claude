@@ -15,6 +15,7 @@ function load(opts = {}) {
   const mailer = { fail: !!opts.mailFails, onSend: null };
   const owner = { email: opts.noRecipient ? '' : 'owner@example.com' };
   const triggers = [];
+  const opened = [];
   const rowAt = (n) => (n === 1 ? header : rows[n - 2]);
   const sheet = {
     appendRow: (r) => { events.push('append'); rows.push([...r]); },
@@ -29,7 +30,8 @@ function load(opts = {}) {
   const sandbox = {
     console: { log() {}, error() {}, warn() {} },
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, getUrl: () => 'https://sheet' }),
+      getActiveSpreadsheet: () => (opts.noActiveSheet ? null : { getSheetByName: () => sheet, getUrl: () => 'https://sheet', getId: () => 'sheet-id-1' }),
+      openById: (id) => { opened.push(id); return { getSheetByName: () => sheet, getUrl: () => 'https://sheet' }; },
       flush: () => events.push('flush'),
     },
     CacheService: { getScriptCache: () => ({
@@ -67,7 +69,7 @@ function load(opts = {}) {
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(new URL('../gas/contact-form.gs', import.meta.url), 'utf8') + '\nthis.doPost = doPost;', sandbox);
   const post = (body) => JSON.parse(sandbox.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).t);
-  return { post, rows, mails, props, clock, store, events, header, mailer, sandbox, triggers };
+  return { post, rows, mails, props, clock, store, events, header, mailer, sandbox, triggers, opened };
 }
 const ok = { name: '山田', email: 'a@example.com', message: 'こんにちは' };
 
@@ -78,9 +80,9 @@ test('normal submission is stored and notified', () => {
   assert.equal(mails.length, 1);
 });
 
-test('honeypot filled: pretends success but stores nothing', () => {
+test('honeypot filled: stores nothing and does not claim success', () => {
   const { post, rows, mails } = load();
-  assert.deepEqual(post({ ...ok, website: 'http://spam' }), { ok: true });
+  assert.deepEqual(post({ ...ok, website: 'http://spam' }), { ok: false, error: 'rejected' });
   assert.equal(rows.length + mails.length, 0);
 });
 
@@ -347,4 +349,22 @@ test('a resent notification shows when the inquiry was received, not when it was
   const body = mails[0][2];
   assert.match(body, /受付日時: 2026-11-14T03:00/);
   assert.match(body, /に再送/);
+});
+
+// codex(gpt-6.3-astra) 2026-12-21: 保存先はIDで明示し、取れないときは成功と答えない
+test('setup() remembers the spreadsheet id and later posts open it by id', () => {
+  const { post, props, rows, opened, sandbox } = load();
+  sandbox.setup();
+  assert.equal(props.get('CONTACT_SHEET_ID'), 'sheet-id-1');
+  assert.deepEqual(post(ok), { ok: true });
+  assert.equal(rows.length, 1);
+  assert.ok(opened.length >= 1 && opened.every((id) => id === 'sheet-id-1'));
+});
+
+test('no saved id and no active spreadsheet: the post fails loudly instead of reporting success', () => {
+  const { post, rows } = load({ noActiveSheet: true });
+  let result;
+  try { result = post(ok); } catch (e) { result = { threw: String(e.message) }; }
+  assert.notDeepEqual(result, { ok: true });
+  assert.equal(rows.length, 0);
 });

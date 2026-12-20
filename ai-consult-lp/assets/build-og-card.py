@@ -85,7 +85,7 @@ d = ImageDraw.Draw(img, "RGBA")
 
 # sub + signature
 d.text((x0, 420), "HP・予約・LINE／Lステップ・Threads・AIツール", font=GOTH_B(24), fill=TEXT + (220,))
-d.text((x0, 470), "設計から運用まで、ひとりの担当者がつなげて作ります", font=GOTH_M(22), fill=(190, 190, 220, 255))
+d.text((x0, 470), "設計から公開まで、ひとりの担当者がつなげて作ります", font=GOTH_M(22), fill=(190, 190, 220, 255))
 
 for i in range(132):
     d.line([(x0 + i, 540), (x0 + i, 544)], fill=lerp(VIOLET, CYAN, i / 131) + (255,))

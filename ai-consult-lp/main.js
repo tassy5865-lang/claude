@@ -37,6 +37,20 @@ function describeResult(result) {
   return { ok: false, clear: false, text: "通信が途切れ、受付を確認できませんでした。受け付けられている可能性もあります。入力内容は残しているので、接続を確かめてもう一度「送信する」を押してください（同じ送信として照合するので、重複しにくくなっています）。心配な場合はLINEからお知らせください。" };
 }
 
+// 同じ内容かどうかの照合用に、入力の指紋(短い数値)を作る。入力そのものはブラウザに残さない
+function fingerprint(text) {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return String(4294967296 * (2097151 & h2) + (h1 >>> 0));
+}
+
 // 送信ごとの受付ID。受け口は同じIDの再送を1件として扱う
 function newRequestId() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
@@ -140,6 +154,13 @@ document.addEventListener("DOMContentLoaded", () => {
       message: formData.get("message"),
       website: formData.get("website"), // ボット対策の見えない欄(人は入力しない)
     };
+    // 見えない欄が埋まっていたら(ブラウザの自動入力など)送らずに空にして、もう一度の送信を案内する。
+    // 入力内容は残すので、人が押し直せばそのまま届く
+    if (payload.website) {
+      if (form.elements.website) form.elements.website.value = "";
+      show("入力内容をもう一度ご確認のうえ、「送信する」を押してください。", "error");
+      return;
+    }
     // 空白だけの入力は送らずに、その欄へ案内する(受け口でも同じ確認をする)
     const blank = ["name", "message"].find((k) => !String(payload[k] || "").trim());
     if (blank) {
@@ -147,7 +168,7 @@ document.addEventListener("DOMContentLoaded", () => {
       form.elements[blank].focus();
       return;
     }
-    const contentKey = JSON.stringify([payload.name, payload.email, payload.message]);
+    const contentKey = fingerprint(JSON.stringify([payload.name, payload.email, payload.message]));
     if (!pending || pending.key !== contentKey) pending = { key: contentKey, id: newRequestId() };
     payload.requestId = pending.id;
     savePending(pending);
