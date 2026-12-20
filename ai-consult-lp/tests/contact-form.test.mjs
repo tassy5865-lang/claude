@@ -22,7 +22,7 @@ function load(opts = {}) {
     getLastRow: () => rows.length + 1,
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => rowAt(r + i)?.[c - 1 + j] ?? '')),
-      setValue: (v) => { rowAt(r)[c - 1] = v; },
+      setValue: (v) => { if (opts.failSetValue) throw new Error('Service error'); rowAt(r)[c - 1] = v; },
       setValues: (vals) => vals.forEach((vr, i) => vr.forEach((v, j) => { rowAt(r + i)[c - 1 + j] = v; })),
     }),
     getParent: () => ({ getUrl: () => 'https://sheet' }),
@@ -385,4 +385,20 @@ test('a failure while writing the row is reported as storage_unavailable JSON, n
   sandbox.SpreadsheetApp.flush = () => { throw new Error('Service error'); };
   assert.deepEqual(post(ok), { ok: false, error: 'storage_unavailable' });
   sandbox.SpreadsheetApp.flush = orig;
+});
+
+test('cache outage answers with JSON (never an exception) and stores nothing', () => {
+  const { post, rows, sandbox } = load();
+  sandbox.CacheService.getScriptCache = () => { throw new Error('cache down'); };
+  const r = post(ok);
+  assert.deepEqual(r, { ok: false, error: 'storage_unavailable' });
+  assert.equal(rows.length, 0);
+});
+
+test('a failure while recording "sent" never turns a delivered mail into a failure or an exception', () => {
+  const { post, rows, mails } = load({ failSetValue: true });
+  const r = post(ok);
+  assert.deepEqual(r, { ok: true });
+  assert.equal(rows.length, 1);
+  assert.equal(mails.length, 1);
 });

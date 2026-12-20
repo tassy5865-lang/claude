@@ -362,3 +362,29 @@ test('AI-OCR card says the Gemini API key is needed for reading and mapping', ()
   assert.match(card, /Gemini APIキー/);
   assert.match(card, /振り分け/);
 });
+
+// codex 4回目(2026-12-21): 参照先の誤りも検出する
+test('social image URLs are exactly the published card URL', () => {
+  const want = 'https://tassy5865-lang.github.io/claude/ai-consult-lp/assets/social-card.png?v=2';
+  assert.equal(html.match(/property="og:image" content="([^"]+)"/)[1], want);
+  assert.equal(html.match(/name="twitter:image" content="([^"]+)"/)[1], want);
+  assert.equal(html.match(/"primaryImageOfPage": "([^"]+)"/)[1], want);
+});
+
+test('every local <img> and link file in the page exists', () => {
+  const refs = [...html.matchAll(/(?:src|href)="(assets\/[^"#?]+)"/g)].map((m) => m[1]);
+  assert.ok(refs.length >= 5);
+  for (const r of refs) assert.ok(existsSync(new URL('../' + r, import.meta.url)), r);
+});
+
+test('JSON-LD sameAs LINE URL is the same account as the buttons', () => {
+  const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+  assert.ok(ld.includes('https://lin.ee/5SAPZeC'));
+  assert.ok(!/lin\.ee\/(?!5SAPZeC)/.test(ld));
+});
+
+test('AI-OCR card warns that data goes to Google AI and asks for sample data', () => {
+  const card = html.match(/<h3>AI-OCR<\/h3>[\s\S]*?<\/article>/)[0];
+  assert.match(card, /Googleの/);
+  assert.match(card, /サンプルデータ/);
+});

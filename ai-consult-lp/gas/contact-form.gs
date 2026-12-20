@@ -52,6 +52,15 @@ function spreadsheet_() {
   return active;
 }
 
+// 記録の書き込み。失敗しても例外にせずログだけ残す(送信や受付の結果を巻き込まない)
+function setCell_(sheet, row, col, value) {
+  try {
+    sheet.getRange(row, col).setValue(value);
+  } catch (err) {
+    console.error("シートへの記録に失敗(" + row + "行" + col + "列): " + err);
+  }
+}
+
 function getSheet_() {
   const ss = spreadsheet_();
   let sheet = ss.getSheetByName(SHEET_NAME);
@@ -131,14 +140,16 @@ function resendFailedNotifications() {
   if (!claimed.length) return;
   const url = sheet.getParent().getUrl();
   claimed.forEach(function (c) {
+    let mailed = false;
     try {
       notify_(c.data, url);
-      sheet.getRange(c.row, COL.notified).setValue("送信済");
+      mailed = true;
     } catch (err) {
       console.error("通知の再送に失敗: " + err);
-      sheet.getRange(c.row, COL.notified).setValue(c.tries >= RESEND.maxTries ? MANUAL : "失敗");
-      sheet.getRange(c.row, COL.reason).setValue(reasonOf_(err));
+      setCell_(sheet, c.row, COL.notified, c.tries >= RESEND.maxTries ? MANUAL : "失敗");
+      setCell_(sheet, c.row, COL.reason, reasonOf_(err));
     }
+    if (mailed) setCell_(sheet, c.row, COL.notified, "送信済");
   });
 }
 
@@ -291,9 +302,15 @@ function doPost(e) {
   try {
     const hour = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyyMMddHH");
     const day = hour.slice(0, 8);
-    const cache = CacheService.getScriptCache();
-    // 受付済みの再送は、保存先が開けなくても「受付済み」と答えられるよう、先にキャッシュで確かめる
-    if (requestId && cache.get("req:" + requestId)) return reply_({ ok: true, duplicate: true });
+    // 受付済みの再送は、保存先が開けなくても「受付済み」と答えられるよう、先にキャッシュで確かめる。
+    // キャッシュが使えなくてもシートでの照合に進む
+    let cache = null;
+    try {
+      cache = CacheService.getScriptCache();
+      if (requestId && cache.get("req:" + requestId)) return reply_({ ok: true, duplicate: true });
+    } catch (err) {
+      console.error("キャッシュを使えませんでした(シートで照合します): " + err);
+    }
     try {
       sheet = getSheet_();
     } catch (err) {
@@ -340,14 +357,17 @@ function doPost(e) {
   // 失敗しても受付は成功のまま。「通知」列に結果を残し、resendFailedNotifications で送り直せる。
   // 送信枠がない日は「未送信」のまま残し、再送ジョブが枠の空いた回に送る
   if (!canMail) return reply_({ ok: true });
+  let mailed = false;
   try {
     notify_({ name: name, email: email, message: message, received: receivedAt }, sheet.getParent().getUrl());
-    sheet.getRange(row, COL.notified).setValue("送信済");
+    mailed = true;
   } catch (err) {
     console.error("通知メールの送信に失敗: " + err);
-    sheet.getRange(row, COL.notified).setValue("失敗");
-    sheet.getRange(row, COL.reason).setValue(reasonOf_(err));
+    setCell_(sheet, row, COL.notified, "失敗");
+    setCell_(sheet, row, COL.reason, reasonOf_(err));
   }
+  // メールが届いたあとの記録で失敗しても、失敗扱いにしない(同じ通知を二重に送らない)・受付成功の応答も失わない
+  if (mailed) setCell_(sheet, row, COL.notified, "送信済");
 
   return reply_({ ok: true });
 }
