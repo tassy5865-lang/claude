@@ -429,7 +429,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .motion-toggle[hidden] { display: none; }
 
 /* ---------- 2026-12-21 見た目の仕上げ ---------- */
-.hero-sub { line-height: 1.9; max-width: 34em; }
+.hero-sub { line-height: 1.9; max-width: 34em; text-wrap: pretty; }
 .hero-note { line-height: 1.7; }
 .hero-note .note-link { display: block; margin-left: 0; margin-top: 4px; }
 .mid-cta { margin-top: 40px; padding: 24px 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
@@ -443,4 +443,4 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .mid-cta-text span .text-link { display: inline; }
 @media (max-width: 640px) { .sub-br { display: none; } }
 .mid-cta-text span .text-link { text-decoration: underline; text-underline-offset: 3px; }
-.case-note { font-size: 13px; color: var(--muted); margin: 8px 0 10px; }
+.case p.case-note { font-size: 13px; flex: none; color: var(--muted); margin: 8px 0 10px; }

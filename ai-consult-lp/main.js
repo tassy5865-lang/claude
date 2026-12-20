@@ -23,7 +23,7 @@ function describeResult(result) {
       case "too_long":
         return { ok: false, clear: false, field: ["name", "email", "message"].includes(result.body.field) ? result.body.field : undefined, text: "入力が長すぎるため受け付けられませんでした。入力内容はそのまま残しているので、短くして再度お送りください。" };
       case "storage_unavailable":
-        return { ok: false, clear: false, text: "受付の保存先に問題があり、受け付けられていません。入力内容は残しています。お手数ですが、LINEからご連絡ください。" };
+        return { ok: false, clear: false, text: "いま受付の状況を確認できません。入力内容は残しています。すでに送信を試された場合は、重複を避けるためLINEからお知らせください。" };
       case "busy":
         return { ok: false, clear: false, text: "ただいま送信が集中しています。少し時間をおいて再度お送りいただくか、LINEからご連絡ください。" };
       default:
@@ -68,7 +68,7 @@ function loadPending() {
     // 旧版は入力そのもの(JSON配列の文字列)を保存していた。受付IDは保ったまま指紋に置き換え、平文を残さない
     if (v.key.charAt(0) === "[") {
       const migrated = { key: fingerprint(v.key), id: v.id };
-      savePending(migrated);
+      savePending(migrated); // 書けなければ保存ごと消える。受付IDはこのページ内(メモリ)で使い続ける
       return migrated;
     }
     return v;
@@ -80,8 +80,15 @@ function savePending(v) {
   try {
     if (v) window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(v));
     else window.sessionStorage.removeItem(PENDING_KEY);
+    return true;
   } catch (e) {
-    /* 保存できない環境では、このページを開いている間だけIDを使い回す */
+    /* 保存できない環境では、このページを開いている間だけIDを使い回す。書けないときは古い保存も消しておく */
+    try {
+      window.sessionStorage.removeItem(PENDING_KEY);
+    } catch (e2) {
+      /* 消せないときは何もしない */
+    }
+    return false;
   }
 }
 

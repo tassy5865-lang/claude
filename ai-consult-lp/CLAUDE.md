@@ -31,7 +31,7 @@
   - `resendFailedNotifications`（1時間ごと）: 失敗・10分超の未送信・30分超の送信中を、短いロック内で「送信中」に確保してから再送。1回10件・1行5回まで
   - `installResendTrigger` をエディタで1回実行すると1時間ごとの再送トリガーを登録（重複登録しない）
   - **GASを修正したら貼り直し→新バージョンでデプロイが必要**。貼るコードは必ず最新の origin/main から取り（別ブランチの手元ファイルは古いことがある）、`NOTIFY_TO` は本番側の値を控えて入れ直す（リポジトリには書かない）。本番は 2026-11-22 に `5facb33` の版へ更新済み（空の名前への返事に `field:"name"` があることで確認。通知・再送トリガー・実送信は運営者が確認）
-- `assets/` — work-kohaku.png（琥珀トップ）/ work-ocr.png・work-filedata.png（サンプルデータの画面、原寸リンク付き）/ profile-qr.png / social-card.png（`build-og-card.py` で再生成）
+- `assets/` — work-kohaku.png（琥珀トップ）/ work-ocr.png・work-filedata.png（サンプルデータの画面、原寸リンク付き）/ line-official-qr.png / social-card.png（`build-og-card.py` で再生成）
 - `tests/` — `node --test ai-consult-lp/tests/*.test.mjs`（このNodeではディレクトリ指定は不可）。118件（2026-11-22）
   - `contact-form.test.mjs` — GAS（制限・重複・キャッシュ消失・通知失敗・宛先なし・ロック失敗・再送の確保/上限・トリガー登録）
   - `form-ui.test.mjs` — main.js の送信ハンドラーを実際に動かす（成功/拒否/HTTPエラー/通信断/再送ID/送信中readOnly）
@@ -50,6 +50,7 @@
 - 2026-11-15〜22 codex 厳格評価の改善（PR #28・#34）とヒーローのアニメーションを公開済み、本番GASも更新済み。残りはスマホ実機での負荷・電池確認。評価の経過は `docs/ai-consult-lp-codex-review-2026-11-14.md`
 
 ## 2026-12-21 codex(gpt-6.3-astra)指摘の修正(ブランチ feature/lp-codex-63-fixes、未公開)
-- 72点(要修正)。高4件: LINE用QR(旧 profile-qr.png は自己紹介HPを指していた→ `line-official-qr.png` に差し替え)、OGP画像の「運用まで」→「公開まで」、ハニーポットでok:trueを返さない(フォームは見えない欄が埋まると送らず押し直しを案内)、GASの保存先をIDで明示(`CONTACT_SHEET_ID`)。
+- 72点(要修正)。高4件: LINE用QR(旧 line-official-qr.png は自己紹介HPを指していた→ `line-official-qr.png` に差し替え)、OGP画像の「運用まで」→「公開まで」、ハニーポットでok:trueを返さない(フォームは見えない欄が埋まると送らず押し直しを案内)、GASの保存先をIDで明示(`CONTACT_SHEET_ID`)。
 - **GASの貼り直しが必要**: `gas/contact-form.gs` を貼り→ `setup` を1回実行(IDが保存される)→新バージョンでデプロイ。`NOTIFY_TO` は入れ直す。
 - 受付ID用の一時保存は入力本文でなく指紋(数値)のみ。入力欄の文字16px・枠線/入力例の濃さ改善。
+- 2026-12-21 続き(codex 88→90点の指摘): 受付済みの再送は保存先が開けなくてもキャッシュで「受付済み」と答える／保存処理の例外は `storage_unavailable` のJSON(画面は「状況を確認できない・LINEへ」と断定しない文言)／旧版の平文の受付ID保存は指紋に移行し、書き込めなければ保存ごと消す。テスト件数は `node --test tests/*.test.mjs` の出力を正とする。

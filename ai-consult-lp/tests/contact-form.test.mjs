@@ -368,3 +368,21 @@ test('no saved id and no active spreadsheet: the post fails loudly instead of re
   assert.deepEqual(result, { ok: false, error: 'storage_unavailable' });
   assert.equal(rows.length, 0);
 });
+
+test('resend of an already saved request still reports received when the sheet is unreachable', () => {
+  const opts = {};
+  const { post, rows } = load(opts);
+  const body = { ...ok, requestId: 'req-abc-123456' };
+  assert.deepEqual(post(body), { ok: true });
+  opts.noActiveSheet = true; // 2回目だけ保存先が開けない
+  assert.deepEqual(post(body), { ok: true, duplicate: true });
+  assert.equal(rows.length, 1);
+});
+
+test('a failure while writing the row is reported as storage_unavailable JSON, not an exception', () => {
+  const { post, sandbox } = load();
+  const orig = sandbox.SpreadsheetApp.flush;
+  sandbox.SpreadsheetApp.flush = () => { throw new Error('Service error'); };
+  assert.deepEqual(post(ok), { ok: false, error: 'storage_unavailable' });
+  sandbox.SpreadsheetApp.flush = orig;
+});

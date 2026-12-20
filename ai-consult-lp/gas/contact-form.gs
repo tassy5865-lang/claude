@@ -292,13 +292,16 @@ function doPost(e) {
     const hour = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyyMMddHH");
     const day = hour.slice(0, 8);
     const cache = CacheService.getScriptCache();
+    // 受付済みの再送は、保存先が開けなくても「受付済み」と答えられるよう、先にキャッシュで確かめる
+    if (requestId && cache.get("req:" + requestId)) return reply_({ ok: true, duplicate: true });
     try {
       sheet = getSheet_();
     } catch (err) {
       console.error("保存先を開けませんでした: " + err);
       return reply_({ ok: false, error: "storage_unavailable" });
     }
-    if (requestId && (cache.get("req:" + requestId) || hasRequestId_(sheet, requestId))) {
+    try {
+    if (requestId && hasRequestId_(sheet, requestId)) {
       return reply_({ ok: true, duplicate: true });
     }
     if (
@@ -317,6 +320,11 @@ function doPost(e) {
     ]);
     row = sheet.getLastRow();
     SpreadsheetApp.flush(); // 保存を確定させてからロックを外す
+    } catch (err) {
+      // 保存の途中で失敗した。保存できたかどうか断定できないので、画面側も「確認できない」と案内する
+      console.error("保存処理に失敗: " + err);
+      return reply_({ ok: false, error: "storage_unavailable" });
+    }
     if (requestId) {
       try {
         cache.put("req:" + requestId, "1", REQUEST_ID_TTL); // 重複確認の近道。失敗してもシートで確かめられる

@@ -88,7 +88,7 @@ function harness(fetchImpl, storage = new Map()) {
   const button = { disabled: true };
   const status = { textContent: '', dataset: {} };
   let resets = 0;
-  const elements = Object.fromEntries(Object.keys(fields).map((k) => [k, { readOnly: false, focus: () => focusLog.push(k) }]));
+  const elements = Object.fromEntries(Object.keys(fields).map((k) => [k, { readOnly: false, focus: () => focusLog.push(k), get value() { return fields[k]; }, set value(v) { fields[k] = v; } }]));
   const form = {
     elements,
     _attrs: {},
@@ -217,7 +217,6 @@ test('blank-only message is not sent and focuses the message field', async () =>
 // codex(gpt-6.3-astra) 2026-12-21: 見えない欄が埋まっていたら送らず(成功表示もせず)、押し直しを案内する
 test('filled hidden field is not sent, not shown as success, and is cleared for a retry', async () => {
   const h = harness(() => reply({ ok: true }));
-  h.fields.website = 'autofilled';
   h.elements.website.value = 'autofilled';
   await h.submit();
   assert.equal(h.sent.length, 0);
@@ -249,11 +248,19 @@ test('old plaintext pending entry is migrated: same request id, no plaintext lef
 
 test('hidden field cleared then retried is sent normally', async () => {
   const h = harness(() => reply({ ok: true }));
-  h.fields.website = 'autofilled';
   h.elements.website.value = 'autofilled';
   await h.submit();
-  h.fields.website = '';
-  await h.submit();
+  await h.submit(); // 実装が欄を空にしたあと、そのまま押し直す(テスト側では何も消さない)
   assert.equal(h.sent.length, 1);
   assert.equal(h.resets, 1);
+});
+
+test('migration still drops the plaintext when sessionStorage cannot be written', () => {
+  const store = new Map([['nexsist-form-pending', JSON.stringify({ key: JSON.stringify(['山田', 'a@example.com', '相談です']), id: 'old-id-2' })]]);
+  const failing = {
+    get: (k) => store.get(k), has: (k) => store.has(k), delete: (k) => store.delete(k),
+    set: () => { throw new Error('QuotaExceededError'); },
+  };
+  harness(() => reply({ ok: true }), failing);
+  assert.equal(store.size, 0);
 });

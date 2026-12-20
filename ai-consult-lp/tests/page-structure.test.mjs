@@ -338,3 +338,27 @@ test('form fields are readable: 16px input text and visible borders', () => {
   assert.match(css, /\.contact-form input, \.contact-form textarea \{[^}]*font-size: 16px/);
   assert.match(css, /rgba\(255, 255, 255, 0\.45\)/);
 });
+
+// codex 3回目(2026-12-21): リンクと画像の参照先も壊れたら検出する
+test('every LINE link goes to the same account as the QR (lin.ee/5SAPZeC)', () => {
+  const links = [...html.matchAll(/href="(https:\/\/lin\.ee\/[^"]*)"/g)].map((m) => m[1]);
+  assert.ok(links.length >= 4);
+  for (const l of links) assert.equal(l, 'https://lin.ee/5SAPZeC');
+});
+
+test('og:image, twitter:image and JSON-LD image all point at the same existing card', () => {
+  const urls = [
+    html.match(/property="og:image" content="([^"]+)"/)[1],
+    html.match(/name="twitter:image" content="([^"]+)"/)[1],
+    html.match(/"primaryImageOfPage": "([^"]+)"/)[1],
+  ];
+  assert.equal(new Set(urls).size, 1);
+  assert.match(urls[0], /\/ai-consult-lp\/assets\/social-card\.png\?v=2$/);
+  assert.ok(existsSync(new URL('../assets/social-card.png', import.meta.url)));
+});
+
+test('AI-OCR card says the Gemini API key is needed for reading and mapping', () => {
+  const card = html.match(/<h3>AI-OCR<\/h3>[\s\S]*?<\/article>/)[0];
+  assert.match(card, /Gemini APIキー/);
+  assert.match(card, /振り分け/);
+});
