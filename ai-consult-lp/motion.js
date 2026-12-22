@@ -337,6 +337,7 @@
       },
       // ロゴが完成した合図。push なら波紋で点を押し広げ、以後は近くの点をロゴにつなぐ
       burst(push) {
+        measureCopy(); // 最初の画面から定位置へ動いたあとなので、測り直す
         linked = true;
         if (push && hub) kickNodes(nodes, hub.x, hub.y);
       },
@@ -458,7 +459,7 @@
     return pts;
   }
 
-  function playIntro(hero, net) {
+  function playIntro(hero, net, zoom) {
     const none = { stop() {} };
     const mark = hero && hero.querySelector(".mark");
     if (!mark || !net) return none;
@@ -479,7 +480,7 @@
     }
     // ロゴの2倍の広さ。大きさはロゴから取り、ここで直接決める
     const size = mark.clientWidth * 2;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min((window.devicePixelRatio || 1) * (zoom || 1), 2.5);
     canvas.width = canvas.height = Math.round(size * dpr);
     canvas.setAttribute("aria-hidden", "true");
     Object.assign(canvas.style, { position: "absolute", left: "-50%", top: "-50%", width: size + "px", height: size + "px", maxWidth: "none", pointerEvents: "none" });
@@ -514,6 +515,57 @@
         finish();
       },
     };
+  }
+
+  // ---- 最初の画面(オープニング) ----
+  // 出すかどうかは opening.js が決める。ここではロゴを画面の中央に置いて登場を見せ、終わったら定位置へ飛ばす
+  const OPENING_MS = 2250; // ロゴの完成(1.7秒)と火花を見せてから開く
+  const LANDING_MS = 800; // 飛び始めから着地まで(styles.css の .85s にほぼ合わせる)
+
+  // 中央に置くための移動量と倍率。box は定位置のロゴ、vw/vh は画面の大きさ
+  function openingPlacement(box, vw, vh) {
+    const size = Math.min(vw * 0.62, vh * 0.46, 460);
+    const cy = vh * 0.42;
+    return {
+      x: vw / 2 - (box.left + box.width / 2),
+      y: cy - (box.top + box.height / 2),
+      scale: size / box.width,
+      wordTop: cy + size / 2 + Math.min(44, vh * 0.05),
+    };
+  }
+
+  function playOpening(hero, net, opening) {
+    const root = document.documentElement;
+    const mark = hero.querySelector(".mark");
+    const box = mark && mark.getBoundingClientRect();
+    if (!box || !box.width || !net.isRunning() || opening.isLate()) {
+      opening.finish(true);
+      return playIntro(hero, net);
+    }
+    const at = openingPlacement(box, root.clientWidth, window.innerHeight);
+    mark.style.setProperty("--open-x", at.x.toFixed(1) + "px");
+    mark.style.setProperty("--open-y", at.y.toFixed(1) + "px");
+    mark.style.setProperty("--open-s", at.scale.toFixed(4));
+    const panel = document.querySelector(".opening");
+    if (panel) panel.style.setProperty("--open-word", at.wordTop.toFixed(1) + "px");
+    root.classList.add("opening-ready");
+    const clock = mark.querySelector(".mark-svg").getAnimations()[0];
+    const now = () => (clock ? Number(clock.currentTime) || 0 : 0);
+    // 波紋は、ロゴが定位置に着いてから網へ伝える
+    const intro = playIntro(hero, { isRunning: net.isRunning, burst() {} }, at.scale);
+    opening.onFinish((skipped) => {
+      hero.style.setProperty("--opened-at", Math.round(now()) + "ms");
+      if (skipped) intro.stop();
+      window.setTimeout(() => net.burst(true), LANDING_MS);
+    });
+    // 読み込みが重くてもロゴの途中で開かないよう、時計はCSSの再生時刻を使う
+    const watch = () => {
+      if (!opening.isActive()) return;
+      if (now() >= OPENING_MS) opening.finish(false);
+      else window.requestAnimationFrame(watch);
+    };
+    window.requestAnimationFrame(watch);
+    return intro;
   }
 
   // マウスの位置に合わせてロゴをわずかに傾ける(マウスのある環境だけ)
@@ -603,7 +655,7 @@
     });
   }
 
-  window.NexsistMotion = { nodeCount, createNodes, stepNodes, kickNodes, createSparks, gatherAt, playIntro, INTRO, linksFor, segmentHitsRect, resizeNodes, startNet, setupReveal, watchReduce, setupMotionToggle };
+  window.NexsistMotion = { nodeCount, createNodes, stepNodes, kickNodes, createSparks, gatherAt, playIntro, playOpening, openingPlacement, OPENING_MS, INTRO, linksFor, segmentHitsRect, resizeNodes, startNet, setupReveal, watchReduce, setupMotionToggle };
 
   document.addEventListener("DOMContentLoaded", () => {
     const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -615,10 +667,13 @@
     setupMotionToggle(toggle, net);
     if (net && net.canAnimate) {
       const hero = canvas.parentElement;
-      const intro = playIntro(hero, net);
+      const opening = window.NexsistOpening;
+      const intro = opening && opening.isActive() ? playOpening(hero, net, opening) : playIntro(hero, net);
       setupTilt(hero, net);
       // 登場の途中で「止める」を押したら、すぐ完成形にする
       if (toggle) toggle.addEventListener("click", () => intro.stop(), { once: true });
+    } else if (window.NexsistOpening) {
+      window.NexsistOpening.finish(true); // 動かせない環境では待たせない
     }
     if (!reduce) watchReduce(mq, net, document);
   });

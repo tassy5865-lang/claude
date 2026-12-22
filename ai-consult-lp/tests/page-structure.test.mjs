@@ -23,7 +23,7 @@ test('form contract is unchanged', () => {
 test('csp and external resources unchanged', () => {
   assert.ok(html.includes(CSP_CURRENT));
   const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].replace(/\?v=\d+$/, ''));
-  assert.deepEqual(srcs, ['main.js', 'motion.js']); // どちらも同じサイト内のファイル(外部スクリプトなし)
+  assert.deepEqual(srcs, ['opening.js', 'main.js', 'motion.js']); // どちらも同じサイト内のファイル(外部スクリプトなし)
   const imgs = [...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(imgs.length > 0);
   assert.ok(imgs.every((s) => s.startsWith('assets/')), imgs.join(','));
@@ -247,7 +247,7 @@ test('content is hidden only under js-motion', () => {
   const rules = css.replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, ''); // アニメーション定義とコメントは除く
   const hiding = [...rules.matchAll(/([^{}]+)\{[^}]*opacity:\s*0[;\s]/g)].map((m) => m[1].trim());
   assert.ok(hiding.length > 0, 'reveal rule exists');
-  for (const rule of hiding) for (const sel of rule.split(',')) assert.match(sel.trim(), /^\.js-motion /, sel);
+  for (const rule of hiding) for (const sel of rule.split(',')) assert.match(sel.trim(), /^(\.js-motion |html\.is-opening |html\.is-opened \.opening)/, sel);
   // 対象: 各セクションの見出しとカード(ヒーロー以外)
   assert.match(css, /\.js-motion \.service-card/);
   assert.match(css, /\.is-in/);
@@ -408,4 +408,13 @@ test('hero logo rests in its finished form and loops only while live', () => {
   assert.match(css, /\.mark-signal, \.mark-dot circle \{ animation-play-state: paused; \}/);
   assert.match(css, /\.hero\.is-live \.mark-signal, \.hero\.is-live \.mark-dot circle \{ animation-play-state: running; \}/);
   assert.match(css, /\.hero\.no-intro \.mark-pen/);
+});
+
+// ---- 最初の画面(オープニング) (2026-12-22) ----
+test('opening panel is hidden by default, skippable, and decided before first paint', () => {
+  assert.match(html, /<div class="opening" hidden>/);
+  assert.match(html, /<button type="button" class="opening-skip">スキップ<\/button>/);
+  const tag = html.match(/<script src="opening\.js[^>]*>/)[0];
+  assert.doesNotMatch(tag, /defer|async/);
+  assert.ok(html.indexOf(tag) < html.indexOf('rel="stylesheet" href="styles.css'));
 });

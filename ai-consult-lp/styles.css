@@ -511,3 +511,53 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 @media (max-width: 350px) {
   .logo-mark { display: none; }
 }
+
+/* ---------- 2026-12-22 最初の画面(オープニング) ----------
+   ・html.is-opening の間だけ、ロゴ以外を隠してロゴを画面の中央に大きく置く。クラスは opening.js が付け外しする
+   ・is-opened になるとロゴがヒーローの定位置へ飛び、本編が現れる
+   ・クラスが付かなければ何も隠れない */
+html.is-opening .opening, html.is-opened .opening { display: block; }
+.opening { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse at 50% 42%, #15154a 0%, #0a0a2a 42%, var(--bg) 78%); }
+.opening-name { position: absolute; left: 0; right: 0; top: var(--open-word, 70%); text-align: center; font-family: var(--font-en); }
+.opening-word { display: flex; justify-content: center; font-size: clamp(26px, 4.4vw, 46px); font-weight: 900; line-height: 1.2; letter-spacing: 0.26em; }
+.opening-word span { animation: opening-letter .6s cubic-bezier(.2, .8, .2, 1) both; }
+.opening-word span:last-child { letter-spacing: 0; }
+.opening-word span:nth-child(1) { animation-delay: 1s; }
+.opening-word span:nth-child(2) { animation-delay: 1.06s; }
+.opening-word span:nth-child(3) { animation-delay: 1.12s; }
+.opening-word span:nth-child(4) { animation-delay: 1.18s; }
+.opening-word span:nth-child(5) { animation-delay: 1.24s; }
+.opening-word span:nth-child(6) { animation-delay: 1.3s; }
+.opening-word span:nth-child(7) { animation-delay: 1.36s; }
+.opening-sub { margin-top: 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.32em; text-indent: 0.32em; color: var(--cyan-soft); animation: fade-in .5s 1.6s ease-out both; }
+@keyframes opening-letter { from { opacity: 0; transform: translateY(22px); filter: blur(6px); } }
+.opening-skip {
+  position: absolute; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); min-height: 44px; padding: 0 20px;
+  border: 1px solid rgba(236, 236, 255, 0.4); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+}
+.opening-skip:hover { border-color: var(--text); }
+
+html.is-opening { overflow: hidden; scrollbar-gutter: stable; }
+html.is-opening body > :not(.opening) { pointer-events: none; }
+html.is-opening body > :not(.opening):not(main), html.is-opening main > :not(.hero),
+html.is-opening .hero-copy, html.is-opening .hero-net, html.is-opening .hero .orb, html.is-opening .motion-toggle { opacity: 0; }
+html.is-opening .hero { overflow: visible; }
+html.is-opening .mark { translate: var(--open-x, 0) var(--open-y, 0); scale: var(--open-s, 1); }
+html.is-opening .hero-copy > *, html.is-opening .giant-stack .giant { animation: none; }
+html.is-opening .giant-stack .giant { opacity: 0; }
+/* 位置が決まるまでは何も動かさない(決まった瞬間に、すべてが同時に0秒から始まる) */
+html.is-opening:not(.opening-ready) .hero-brand, html.is-opening:not(.opening-ready) .opening-name { visibility: hidden; }
+html.is-opening:not(.opening-ready) .opening *, html.is-opening:not(.opening-ready) .hero-brand *,
+html.is-opening:not(.opening-ready) .mark::before, html.is-opening:not(.opening-ready) .mark::after { animation: none !important; }
+
+html.is-opened .opening { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s ease, visibility .7s; }
+html.is-opened .opening-name { translate: 0 -14px; opacity: 0; transition: translate .35s ease-in, opacity .3s ease-in; }
+html.is-opened .mark { transition: transform .35s ease-out, translate .85s cubic-bezier(.65, 0, .15, 1), scale .85s cubic-bezier(.65, 0, .15, 1); }
+html.is-opened .site-header, html.is-opened .motion-toggle { transition: opacity .6s .15s ease; }
+html.is-opened .hero-copy { transition: opacity .6s .25s ease; }
+html.is-opened .hero-net, html.is-opened .hero .orb { transition: opacity .9s .2s ease; }
+/* 英字は、ロゴが定位置に着くのに合わせて順に落ちてくる。6秒ごとの光はロゴの時計にそろえる */
+html.is-opened .hero .giant-stack .giant { animation-name: hero-in, word-beat; animation-delay: var(--at), calc(2.6s + var(--beat) - var(--opened-at, 0s)); }
+html.is-opened .giant-stack .giant:nth-child(1) { --at: .5s; }
+html.is-opened .giant-stack .giant:nth-child(2) { --at: .62s; }
+html.is-opened .giant-stack .giant:nth-child(3) { --at: .74s; }
