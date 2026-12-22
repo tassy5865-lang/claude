@@ -56,7 +56,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .header-inner { height: var(--header-h); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.logo { font-family: var(--font-en); font-weight: 800; letter-spacing: 0.22em; text-decoration: none; font-size: 15px; }
+.logo { font-family: var(--font-en); font-weight: 800; letter-spacing: 0.22em; text-decoration: none; font-size: 15px; display: inline-flex; align-items: center; gap: 10px; }
 .nav { display: flex; align-items: center; gap: 22px; font-size: 14px; }
 .nav-item { text-decoration: none; color: var(--muted); transition: color .2s; }
 .nav-item:hover { color: var(--text); }
@@ -116,7 +116,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 
 /* ---------- hero ---------- */
-.hero { position: relative; overflow: hidden; padding: clamp(48px, 9vw, 120px) 0 clamp(64px, 10vw, 140px); }
+.hero { position: relative; overflow: hidden; padding: clamp(32px, 6vw, 80px) 0 clamp(64px, 8vw, 112px); }
 /* 光は標準では止めておき、motion.js が網を動かしている間(.is-live)だけ動かす */
 .orb { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(30px); }
 /* .orb-violet などの animation 一括指定より強い指定にする(一括指定は play-state を running に戻すため) */
@@ -140,23 +140,15 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: end;
+  align-items: center;
   gap: clamp(24px, 4vw, 56px);
 }
-.giant-stack .giant { font-size: clamp(64px, 12.5vw, 176px); }
 .hero-copy { padding-bottom: 8px; }
 
 /* 2026-11-21 動く網(motion.js)。装飾なので触れても下のページ操作を妨げない */
 .hero-net { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .hero-inner { z-index: 1; }
 /* 文字の登場(CSSのみ。終わった状態が通常表示なので、JSが無くても見える) */
-@keyframes hero-in {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: none; }
-}
-.giant-stack .giant { animation: hero-in .7s cubic-bezier(.2, .7, .2, 1) both; }
-.giant-stack .giant:nth-child(2) { animation-delay: .12s; }
-.giant-stack .giant:nth-child(3) { animation-delay: .24s; }
 /* 日本語の見出し・ボタンは最初から見せ、位置だけ少し動かす(読める・押せるまで待たせない) */
 @keyframes hero-rise {
   from { transform: translateY(14px); }
@@ -282,7 +274,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   .nav { gap: 12px; font-size: 12.5px; }
   .nav-wide { display: none; }
   .nav-cta { padding: 6px 12px; }
-  .giant-stack .giant { font-size: clamp(34px, 11vw, 56px); }
   .giant-outline { -webkit-text-stroke-width: 2.4px; }
   .service-grid, .pain-list, .case-grid, .flow-steps { grid-template-columns: 1fr; }
   .hero-cta .btn { flex: 1 1 auto; }
@@ -346,10 +337,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 @media (max-width: 960px) {
   .price-grid, .about-body { grid-template-columns: 1fr; }
-  /* スマホ・タブレットでは見出しと相談ボタンを先に、装飾の英字はその後ろに小さく */
+  /* スマホ・タブレットではロゴを小さく上に置き、見出しと相談ボタンを最初の画面に収める */
   .hero-copy { order: 1; }
-  .giant-stack { order: 2; display: flex; flex-wrap: wrap; gap: 0 0.3em; }
-  .giant-stack .giant { font-size: clamp(36px, 11vw, 72px); }
 }
 .privacy { position: relative; margin-top: 16px; padding: 20px 24px; border: 1px solid var(--line); border-radius: var(--radius); }
 .privacy h3 { font-size: 15px; margin-bottom: 8px; }
@@ -444,3 +433,81 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 @media (max-width: 640px) { .sub-br { display: none; } }
 .mid-cta-text span .text-link { text-decoration: underline; text-underline-offset: 3px; }
 .case p.case-note { font-size: 13px; flex: none; color: var(--muted); margin: 8px 0 10px; }
+
+/* ---------- 2026-12-22 ヒーローのロゴ演出 ----------
+   ・動きのない状態が完成形。JSなし・動きを減らす設定でもロゴは全部見える
+   ・登場は1回だけ(約2.4秒)。繰り返す動きは、網と同じく .is-live の間だけ
+   ・3つの点と WEB・LINE・AI は同じ時刻に光る(--at) */
+.logo-mark { flex: none; }
+.hero-brand { display: grid; justify-items: center; gap: clamp(16px, 2vw, 26px); }
+.mark { position: relative; width: clamp(260px, 30vw, 390px); aspect-ratio: 1; transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transition: transform .35s ease-out; }
+.mark-svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+/* 円の後ろの光と、ゆっくり回る光の輪 */
+.mark::before { content: ""; position: absolute; inset: 3%; border-radius: 50%; box-shadow: 0 0 90px 10px rgba(80, 110, 255, 0.5), 0 0 28px rgba(34, 211, 238, 0.35); }
+.mark::after {
+  content: ""; position: absolute; inset: -5%; border-radius: 50%;
+  background: conic-gradient(from 20deg, transparent 0 55%, rgba(123, 92, 255, 0.9) 78%, #7ee7ff 96%, transparent 100%);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+}
+.giant-stack { display: flex; gap: 0 0.28em; font-size: clamp(56px, 6.2vw, 80px); }
+.giant-stack .giant { font-size: inherit; }
+.giant-stack .giant-outline { -webkit-text-stroke-width: 2.4px; }
+.mark-dot { transform-box: fill-box; transform-origin: center; }
+.mark-dot circle { transform-box: fill-box; transform-origin: center; }
+.mark-dot-1, .giant-stack .giant:nth-child(1) { --at: 1.42s; --beat: .72s; }
+.mark-dot-2, .giant-stack .giant:nth-child(2) { --at: 1.56s; --beat: .9s; }
+.mark-dot-3, .giant-stack .giant:nth-child(3) { --at: 1.7s; --beat: 1.08s; }
+.mark-pen, .mark-ring { stroke-dasharray: 101 101; }
+.mark-signal { stroke-dasharray: 16 200; stroke-dashoffset: 18; opacity: .9; filter: blur(3px); }
+
+/* 登場 */
+.mark-svg { animation: mark-settle 2.6s linear both; }
+.mark::before { animation: mark-glow 2.4s ease-out both; }
+.mark-disc { transform-origin: 100px 100px; animation: mark-disc .75s .3s cubic-bezier(.2, .8, .2, 1) both; }
+.mark-ring { transform: rotate(-90deg); transform-origin: 100px 100px; animation: mark-draw .95s .1s cubic-bezier(.6, 0, .2, 1) both; }
+.mark-pen-n { animation: mark-draw .75s .55s cubic-bezier(.6, 0, .3, 1) both; }
+.mark-pen-swoosh { animation: mark-draw .5s .98s cubic-bezier(.7, 0, .2, 1) both; }
+.mark-dot { animation: mark-pop .6s var(--at) cubic-bezier(.2, 1.7, .4, 1) both; }
+.giant-stack .giant { animation: hero-in .55s var(--at) cubic-bezier(.2, .8, .2, 1) both, word-beat 6s calc(2.6s + var(--beat)) linear infinite; }
+.mark::after { animation: fade-in .8s 1.7s ease-out both, mark-spin 14s linear infinite; }
+@keyframes mark-settle { 0% { transform: scale(.9) rotate(-5deg); animation-timing-function: cubic-bezier(.2, .8, .2, 1); } 38% { transform: none; } 66% { transform: none; } 70% { transform: scale(1.035); animation-timing-function: ease-out; } 100% { transform: none; } }
+@keyframes mark-glow { 0%, 20% { opacity: 0; } 68% { opacity: .7; } 74% { opacity: 1; filter: brightness(1.9); } 100% { opacity: 1; } }
+@keyframes mark-disc { from { opacity: 0; transform: scale(.55); } }
+@keyframes mark-draw { from { stroke-dashoffset: 101; } to { stroke-dashoffset: 0; } }
+@keyframes mark-pop { from { opacity: 0; transform: translate(-26px, 16px) scale(.1); } }
+@keyframes hero-in { from { opacity: 0; transform: translate(0, -34px) scale(1.5); filter: blur(8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* 登場のあと: 光が線を駆け上がり、点と文字が順に灯る(6秒ごと) */
+.mark-signal { animation: mark-signal 6s 2.6s linear infinite; }
+.mark-dot circle { animation: dot-beat 6s calc(2.6s + var(--beat)) linear infinite; }
+@keyframes mark-signal { 0% { stroke-dashoffset: 18; } 13%, 100% { stroke-dashoffset: -102; } }
+@keyframes dot-beat { 0%, 10%, 100% { transform: none; filter: none; } 3% { transform: scale(1.4); filter: brightness(1.5); } }
+@keyframes word-beat { 0%, 14%, 100% { filter: none; } 3% { filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.95)); } }
+@keyframes mark-spin { to { transform: rotate(360deg); } }
+.mark-signal, .mark-dot circle { animation-play-state: paused; }
+.giant-stack .giant, .mark::after { animation-play-state: running, paused; }
+.hero.is-live .mark-signal, .hero.is-live .mark-dot circle { animation-play-state: running; }
+.hero.is-live .giant-stack .giant, .hero.is-live .mark::after { animation-play-state: running, running; }
+
+/* 「背景の動きを止める」を選んでいる人には、登場も見せず完成形にする */
+.hero.no-intro .mark-svg, .hero.no-intro .mark::before, .hero.no-intro .mark-disc, .hero.no-intro .mark-ring, .hero.no-intro .mark-pen, .hero.no-intro .mark-dot { animation: none; }
+.hero.no-intro .giant-stack .giant { animation-name: none, word-beat; }
+.hero.no-intro .mark::after { animation-name: none, mark-spin; }
+
+@media (max-width: 960px) {
+  .hero-brand { display: flex; align-items: center; justify-content: flex-start; gap: clamp(18px, 5vw, 40px); padding-left: 6px; }
+  .mark { width: clamp(118px, 34vw, 230px); }
+  .giant-stack { flex-direction: column; font-size: clamp(32px, 10.5vw, 72px); }
+}
+@media (max-width: 640px) {
+  .giant-stack .giant-outline { -webkit-text-stroke-width: 1.8px; }
+  .logo { gap: 7px; }
+  .logo-mark { width: 24px; height: 24px; }
+}
+/* ごく狭い画面では、ヘッダーのロゴは文字だけにしてメニューの折り返しを防ぐ */
+.nav a { white-space: nowrap; }
+@media (max-width: 350px) {
+  .logo-mark { display: none; }
+}

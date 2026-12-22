@@ -29,9 +29,9 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237b5cff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%2306061a'/%3E%3Cpath d='M9 24V8l14 16V8' fill='none' stroke='url(%23g)' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261222">
   <script src="main.js" defer></script>
-  <script src="motion.js" defer></script>
+  <script src="motion.js?v=20261222" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -85,7 +85,20 @@
   <a class="skip-link" href="#main">本文へ移動</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="logo" href="#top" aria-label="Nexsist トップへ">NEXSIST</a>
+      <a class="logo" href="#top" aria-label="Nexsist トップへ">
+        <svg class="logo-mark" viewBox="0 0 200 200" width="28" height="28" aria-hidden="true" focusable="false">
+          <defs>
+            <!-- 名刺と同じロゴ。形はここだけに置き、ヒーローのロゴも同じものを使う -->
+            <path id="nx-n" d="M45 47H63L105.5 86Q96 90.5 87.5 96L63 73V111.8Q53 119.5 45 127.5ZM115 97L132 114V87.3L152.4 74V161.5L97.5 108Q106 102 115 97Z"/>
+            <path id="nx-swoosh" d="M26 155C44 127 78 99 130 80.2C95 101 68 121 50.5 155Z"/>
+          </defs>
+          <circle cx="100" cy="100" r="98" fill="#04246d"/>
+          <use href="#nx-n" fill="#fff"/>
+          <use href="#nx-swoosh" fill="#04cbfb"/>
+          <circle cx="131" cy="71.5" r="6.3" fill="#0ec7fe"/>
+          <circle cx="145.4" cy="62.4" r="7.2" fill="#01dcca"/>
+          <circle cx="162.8" cy="52.4" r="9" fill="#06dbb1"/>
+        </svg><span>NEXSIST</span></a>
       <nav class="nav" aria-label="ページ内">
         <a class="nav-item" href="#services">サービス</a>
         <a class="nav-item" href="#works">実績</a>
@@ -103,10 +116,31 @@
       <canvas class="hero-net" aria-hidden="true"></canvas>
       <button type="button" class="motion-toggle" aria-pressed="false" hidden>背景の動きを止める</button>
       <div class="wrap hero-inner" id="main" tabindex="-1">
-        <div class="giant-stack" aria-hidden="true">
-          <span class="giant giant-outline" aria-hidden="true">WEB.</span>
-          <span class="giant giant-outline" aria-hidden="true">LINE.</span>
-          <span class="giant giant-fill" aria-hidden="true">AI.</span>
+        <!-- ロゴの演出。3つの点が WEB・LINE・AI にあたる。動きがなくても完成形で見える -->
+        <div class="hero-brand" aria-hidden="true">
+          <div class="mark">
+            <svg class="mark-svg" viewBox="0 0 200 200" width="200" height="200" focusable="false">
+              <defs>
+                <linearGradient id="nx-ring" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7b5cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+                <mask id="nx-n-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><path class="mark-pen mark-pen-n" pathLength="100" d="M54 150V38L142 160V50" fill="none" stroke="#fff" stroke-width="46" stroke-linejoin="round"/></mask>
+                <mask id="nx-swoosh-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><path class="mark-pen mark-pen-swoosh" pathLength="100" d="M30 168C50 128 84 103 138 76" fill="none" stroke="#fff" stroke-width="44"/></mask>
+                <clipPath id="nx-swoosh-clip"><use href="#nx-swoosh"/></clipPath>
+              </defs>
+              <circle class="mark-disc" cx="100" cy="100" r="98" fill="#04246d"/>
+              <circle class="mark-ring" pathLength="100" cx="100" cy="100" r="98" fill="none" stroke="url(#nx-ring)" stroke-width="1.6"/>
+              <g mask="url(#nx-n-mask)"><use href="#nx-n" fill="#fff"/></g>
+              <g mask="url(#nx-swoosh-mask)"><use href="#nx-swoosh" fill="#04cbfb"/></g>
+              <g clip-path="url(#nx-swoosh-clip)"><path class="mark-signal" pathLength="100" d="M36 160C54 127 84 102 134 79" fill="none" stroke="#fff" stroke-width="30"/></g>
+              <g class="mark-dot mark-dot-1"><circle cx="131" cy="71.5" r="6.3" fill="#0ec7fe"/></g>
+              <g class="mark-dot mark-dot-2"><circle cx="145.4" cy="62.4" r="7.2" fill="#01dcca"/></g>
+              <g class="mark-dot mark-dot-3"><circle cx="162.8" cy="52.4" r="9" fill="#06dbb1"/></g>
+            </svg>
+          </div>
+          <div class="giant-stack" aria-hidden="true">
+            <span class="giant giant-outline" aria-hidden="true">WEB.</span>
+            <span class="giant giant-outline" aria-hidden="true">LINE.</span>
+            <span class="giant giant-fill" aria-hidden="true">AI.</span>
+          </div>
         </div>
         <div class="hero-copy">
           <p class="eyebrow">WEB × LINE × AI</p>

@@ -465,3 +465,72 @@ test('hero is marked live only while the net is running', () => {
   r.M.startNet(r.canvas, { reduce: true });
   assert.equal(r.hero.classList.contains('is-live'), false);
 });
+
+// ---- ロゴの登場 (2026-12-22) ----
+test('kick pushes nearby nodes outward, fades, and leaves far nodes alone', () => {
+  const M = load().NexsistMotion;
+  const near = { x: 150, y: 100, vx: 0, vy: 0 };
+  const far = { x: 5000, y: 100, vx: 0, vy: 0 };
+  M.kickNodes([near, far], 100, 100);
+  assert.ok(near.kx > 0 && Math.abs(near.ky) < 1e-9);
+  assert.equal(far.kx, undefined);
+  for (let i = 0; i < 200; i++) M.stepNodes([near], 4000, 4000, null, 1);
+  assert.equal(near.kx, 0);
+  assert.ok(near.x > 150 && near.x < 400);
+});
+
+test('sparks land exactly on the logo outline, then disappear', () => {
+  const M = load().NexsistMotion;
+  const { gather } = M.createSparks([[45, 47], [152, 161]], () => 0.5);
+  const at = M.gatherAt(gather[0], M.INTRO.gatherEnd);
+  assert.ok(Math.hypot(at.x - 45, at.y - 47) < 0.01);
+  assert.equal(M.gatherAt(gather[0], M.INTRO.end).alpha, 0);
+});
+
+function introHarness({ running = true, clock = { currentTime: 0 } } = {}) {
+  const queue = [];
+  const added = [];
+  const bursts = [];
+  const state = { running };
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
+  const sb = load({
+    document: {
+      addEventListener() {},
+      getElementById: () => ({ getTotalLength: () => 100, getPointAtLength: (l) => ({ x: l, y: l }) }),
+      createElement: () => { const c = { style: {}, removed: false, getContext: () => ctx, setAttribute() {}, remove() { c.removed = true; } }; return c; },
+    },
+    requestAnimationFrame: (f) => { queue.push(f); return queue.length; },
+    cancelAnimationFrame: () => { queue.length = 0; },
+  });
+  const svg = { getAnimations: () => (clock ? [clock] : []) };
+  const mark = { clientWidth: 300, querySelector: () => svg, appendChild: (c) => added.push(c) };
+  const hero = { classList: classList(), querySelector: () => mark };
+  const net = { isRunning: () => state.running, burst: (p) => bursts.push(p) };
+  const intro = sb.NexsistMotion.playIntro(hero, net);
+  return { intro, hero, added, bursts, queue, state, clock, tick: (t) => { clock.currentTime = t; queue.splice(0).forEach((f) => f()); }, INTRO: sb.NexsistMotion.INTRO };
+}
+
+test('intro bursts once and removes its canvas at the end', () => {
+  const h = introHarness();
+  assert.equal(h.added.length, 1);
+  for (const t of [100, 800, 1200, 1600, 1720, 1900, 2300]) h.tick(t);
+  assert.deepEqual(h.bursts, [true]);
+  h.tick(h.INTRO.end + 1);
+  assert.equal(h.added[0].removed, true);
+  assert.equal(h.queue.length, 0);
+  assert.deepEqual(h.bursts, [true]);
+});
+
+test('intro is skipped when motion is paused, and stops at once when asked', () => {
+  const off = introHarness({ running: false });
+  assert.equal(off.added.length, 0);
+  assert.equal(off.hero.classList.contains('no-intro'), true);
+  assert.deepEqual(off.bursts, [false]);
+  const h = introHarness();
+  h.tick(300);
+  h.intro.stop();
+  assert.equal(h.added[0].removed, true);
+  assert.equal(h.hero.classList.contains('no-intro'), true);
+  assert.equal(h.queue.length, 0);
+  assert.equal(introHarness({ clock: null }).added.length, 0); // 古いCSSなど、時計が取れないとき
+});

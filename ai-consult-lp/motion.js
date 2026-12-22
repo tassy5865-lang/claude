@@ -44,6 +44,14 @@
       }
       n.x += n.vx * k;
       n.y += n.vy * k;
+      // ロゴの波紋で押された分。少しずつ弱まり、元の速さに戻る
+      if (n.kx || n.ky) {
+        n.x += n.kx * k;
+        n.y += n.ky * k;
+        const damp = Math.pow(0.93, k);
+        n.kx = Math.abs(n.kx) < 0.02 ? 0 : n.kx * damp;
+        n.ky = Math.abs(n.ky) < 0.02 ? 0 : n.ky * damp;
+      }
       if (n.x < 0 || n.x > width) {
         n.vx = -n.vx;
         n.x = Math.min(width, Math.max(0, n.x));
@@ -52,6 +60,21 @@
         n.vy = -n.vy;
         n.y = Math.min(height, Math.max(0, n.y));
       }
+    }
+  }
+
+  // (x, y) を中心に外へ押す。近い点ほど強い
+  const KICK_RADIUS = 620;
+  const KICK_MAX = 9;
+  function kickNodes(nodes, x, y) {
+    for (const n of nodes) {
+      const dx = n.x - x;
+      const dy = n.y - y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d >= KICK_RADIUS) continue;
+      const power = KICK_MAX * (1 - d / KICK_RADIUS);
+      n.kx = (dx / d) * power;
+      n.ky = (dy / d) * power;
     }
   }
 
@@ -114,7 +137,7 @@
     const reduce = !!(opts && opts.reduce);
     const hero = canvas.parentElement;
     const ctx = canvas.getContext && canvas.getContext("2d");
-    const idle = { stop() {}, isRunning: () => false, hasPointer: () => false, setUserPaused() {}, canAnimate: false };
+    const idle = { stop() {}, isRunning: () => false, hasPointer: () => false, setUserPaused() {}, burst() {}, canAnimate: false };
     if (!hero) return idle;
     // 網を動かさないときは、背景の光(orb)も止める
     const pauseOrbs = () => { if (hero.classList) hero.classList.add("is-paused"); };
@@ -126,6 +149,8 @@
     let w = 0;
     let h = 0;
     let nodes = [];
+    let hub = null; // ロゴの中心と半径。登場が終わると、近くの点がロゴにつながる
+    let hubAlpha = 0;
     let copy = null; // 見出し・本文の範囲(この下の線は弱める)
     let pointer = null;
     let running = false;
@@ -138,6 +163,9 @@
       const el = hero.querySelector(".hero-copy");
       const r = el && el.getBoundingClientRect();
       copy = r ? { left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top } : null;
+      const m = hero.querySelector(".mark");
+      const b = m && m.getBoundingClientRect();
+      hub = b && b.width ? { x: b.left - box.left + b.width / 2, y: b.top - box.top + b.height / 2, r: b.width / 2 } : null;
     }
 
     function resize() {
@@ -177,6 +205,18 @@
         ctx.lineTo(q.x, q.y);
         ctx.stroke();
       }
+      if (hub && hubAlpha > 0) {
+        for (const n of nodes) {
+          const d = Math.hypot(n.x - hub.x, n.y - hub.y) - hub.r;
+          if (d <= 0 || d >= LINK_DIST) continue;
+          const alpha = (1 - d / LINK_DIST) * 0.55 * hubAlpha * (segmentHitsRect(n, hub, copy) ? DIM : 1);
+          ctx.strokeStyle = "rgba(" + mix(n.x / w) + "," + alpha.toFixed(3) + ")";
+          ctx.beginPath();
+          ctx.moveTo(n.x, n.y);
+          ctx.lineTo(hub.x, hub.y);
+          ctx.stroke();
+        }
+      }
       if (pointer) {
         for (const n of nodes) {
           const d = Math.hypot(n.x - pointer.x, n.y - pointer.y);
@@ -210,6 +250,7 @@
       const k = last === -Infinity ? 1 : Math.min(3, (t - last) / BASE_FRAME_MS);
       last = t;
       stepNodes(nodes, w, h, pointer, k);
+      if (linked && hubAlpha < 1) hubAlpha = Math.min(1, hubAlpha + 0.02 * k);
       draw();
     }
 
@@ -221,6 +262,7 @@
       hero.classList[on ? "remove" : "add"]("is-live");
     }
 
+    let linked = false;
     let userPaused = false; // 見ている人が「背景の動きを止める」を押した
     function start() {
       if (running || stopped || userPaused || reduce || !onScreen || document.visibilityState === "hidden") return;
@@ -293,10 +335,202 @@
         if (userPaused) pause();
         else start();
       },
+      // ロゴが完成した合図。push なら波紋で点を押し広げ、以後は近くの点をロゴにつなぐ
+      burst(push) {
+        linked = true;
+        if (push && hub) kickNodes(nodes, hub.x, hub.y);
+      },
       isRunning: () => running,
       hasPointer: () => pointer !== null,
       canAnimate: true,
     };
+  }
+
+  // ---- ロゴの登場 ----
+  // ロゴ自体の動きはCSS。ここでは、CSSの時計に合わせて光の粒・火花・波紋を上に重ねる。
+  // 位置はすべて時刻から計算するので、コマ落ちしてもロゴとずれない
+  const INTRO = { gatherEnd: 950, swooshStart: 980, swooshEnd: 1480, burst: 1700, end: 2600 };
+  const SWOOSH = [[38, 152], [54, 127], [86, 101], [130, 80]];
+  const DOT3 = [162.8, 52.4];
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+  function bezier(p, t) {
+    const u = 1 - t;
+    return [0, 1].map((i) => u * u * u * p[0][i] + 3 * u * u * t * p[1][i] + 3 * u * t * t * p[2][i] + t * t * t * p[3][i]);
+  }
+
+  // 粒の一覧。targets はロゴの輪郭上の点(200四方の座標)
+  function createSparks(targets, rand) {
+    const gather = targets.map(([x, y]) => {
+      const a = rand() * Math.PI * 2;
+      const r = 120 + rand() * 75;
+      const delay = rand() * 260;
+      return { x, y, a, r, turn: 0.9 + rand() * 0.9, delay, dur: INTRO.gatherEnd - 150 - delay, size: 0.6 + rand() * 0.9 };
+    });
+    const burst = [];
+    for (let i = 0; i < 46; i++) {
+      burst.push({ a: rand() * Math.PI * 2, r: 30 + rand() * 105, size: 0.6 + rand() * 1.3, life: 420 + rand() * 480 });
+    }
+    return { gather, burst };
+  }
+
+  // 集まる粒の時刻 t での位置と濃さ(渦を巻いて輪郭に収まる)
+  function gatherAt(s, t) {
+    const p = clamp01((t - s.delay) / s.dur);
+    const e = p * p * (3 - 2 * p);
+    const left = 1 - e;
+    const a = s.a + s.turn * e;
+    const sx = 100 + Math.cos(a) * s.r;
+    const sy = 100 + Math.sin(a) * s.r;
+    const fade = 1 - clamp01((t - INTRO.gatherEnd) / 260);
+    return { x: s.x + (sx - s.x) * left, y: s.y + (sy - s.y) * left, alpha: clamp01(p * 4) * fade };
+  }
+
+  function drawIntro(ctx, sparks, t) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    if (t < INTRO.gatherEnd + 260) {
+      for (const s of sparks.gather) {
+        const now = gatherAt(s, t);
+        if (now.alpha <= 0) continue;
+        const was = gatherAt(s, t - 55); // 尾を引かせる
+        ctx.strokeStyle = "rgba(" + mix(s.x / 200) + "," + (now.alpha * 0.85).toFixed(3) + ")";
+        ctx.lineWidth = s.size * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(was.x, was.y);
+        ctx.lineTo(now.x + 0.01, now.y);
+        ctx.stroke();
+      }
+    }
+    // 線の先頭の光: 線を駆け上がり、そのまま3つめの点まで飛ぶ
+    if (t > INTRO.swooshStart + 120 && t < INTRO.burst + 60) {
+      const p = clamp01((t - INTRO.swooshStart - 120) / (INTRO.swooshEnd - INTRO.swooshStart - 120));
+      const q = clamp01((t - INTRO.swooshEnd) / (INTRO.burst - INTRO.swooshEnd));
+      const b = bezier(SWOOSH, p);
+      const x = b[0] + (DOT3[0] - b[0]) * q;
+      const y = b[1] + (DOT3[1] - b[1]) * q;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 24);
+      g.addColorStop(0, "rgba(255,255,255,0.95)");
+      g.addColorStop(0.25, "rgba(126,231,255,0.6)");
+      g.addColorStop(1, "rgba(34,211,238,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (t >= INTRO.burst) {
+      const since = t - INTRO.burst;
+      for (const s of sparks.burst) {
+        const p = since / s.life;
+        if (p >= 1) continue;
+        const r = s.r * easeOut(p);
+        const tail = s.r * easeOut(Math.max(0, p - 0.12));
+        ctx.strokeStyle = "rgba(126,240,255," + ((1 - p) * 0.9).toFixed(3) + ")";
+        ctx.lineWidth = s.size * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.moveTo(DOT3[0] + Math.cos(s.a) * tail, DOT3[1] + Math.sin(s.a) * tail);
+        ctx.lineTo(DOT3[0] + Math.cos(s.a) * r, DOT3[1] + Math.sin(s.a) * r);
+        ctx.stroke();
+      }
+      for (const [late, width] of [[0, 2.4], [130, 1.1]]) {
+        const p = clamp01((since - late) / 760);
+        if (p <= 0 || p >= 1) continue;
+        ctx.strokeStyle = "rgba(" + mix(p) + "," + (0.75 * (1 - p)).toFixed(3) + ")";
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.arc(100, 100, 98 + 96 * easeOut(p), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // 輪郭の上に等間隔の点を取る
+  function outlinePoints(path, count) {
+    if (!path || typeof path.getTotalLength !== "function") return [];
+    const len = path.getTotalLength();
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const p = path.getPointAtLength((len * i) / count);
+      pts.push([p.x, p.y]);
+    }
+    return pts;
+  }
+
+  function playIntro(hero, net) {
+    const none = { stop() {} };
+    const mark = hero && hero.querySelector(".mark");
+    if (!mark || !net) return none;
+    // 動きを止めている人・裏で開いたタブには、完成形をそのまま見せる
+    if (!net.isRunning()) {
+      hero.classList.add("no-intro");
+      net.burst(false);
+      return none;
+    }
+    const svg = mark.querySelector(".mark-svg");
+    // CSSが古い・時計が取れないときは粒を重ねない(ロゴだけで成り立つ)
+    const clock = svg && typeof svg.getAnimations === "function" ? svg.getAnimations()[0] : null;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!clock || !ctx) {
+      net.burst(false);
+      return none;
+    }
+    // ロゴの2倍の広さ。大きさはロゴから取り、ここで直接決める
+    const size = mark.clientWidth * 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = canvas.height = Math.round(size * dpr);
+    canvas.setAttribute("aria-hidden", "true");
+    Object.assign(canvas.style, { position: "absolute", left: "-50%", top: "-50%", width: size + "px", height: size + "px", maxWidth: "none", pointerEvents: "none" });
+    mark.appendChild(canvas);
+    const unit = (size * dpr) / 400;
+    const sparks = createSparks(outlinePoints(document.getElementById("nx-n"), 130), Math.random);
+    let burst = false;
+    let raf = 0;
+    const finish = () => {
+      window.cancelAnimationFrame(raf);
+      canvas.remove();
+      if (!burst) net.burst(false);
+      burst = true;
+    };
+    const frame = () => {
+      const t = Number(clock.currentTime);
+      if (!(t < INTRO.end) || !net.isRunning()) return finish();
+      raf = window.requestAnimationFrame(frame);
+      if (!burst && t >= INTRO.burst) {
+        burst = true;
+        net.burst(true);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(unit, 0, 0, unit, 100 * unit, 100 * unit);
+      drawIntro(ctx, sparks, t);
+    };
+    raf = window.requestAnimationFrame(frame);
+    return {
+      stop() {
+        hero.classList.add("no-intro");
+        finish();
+      },
+    };
+  }
+
+  // マウスの位置に合わせてロゴをわずかに傾ける(マウスのある環境だけ)
+  const TILT_MAX = 9;
+  function setupTilt(hero, net) {
+    const mark = hero && hero.querySelector(".mark");
+    if (!mark || !window.matchMedia || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const set = (x, y) => {
+      mark.style.setProperty("--tilt-x", x.toFixed(2) + "deg");
+      mark.style.setProperty("--tilt-y", y.toFixed(2) + "deg");
+    };
+    hero.addEventListener("pointermove", (e) => {
+      if (!net.isRunning()) return set(0, 0);
+      const b = hero.getBoundingClientRect();
+      set((0.5 - (e.clientY - b.top) / b.height) * 2 * TILT_MAX, ((e.clientX - b.left) / b.width - 0.5) * 2 * TILT_MAX);
+    }, { passive: true });
+    hero.addEventListener("pointerleave", () => set(0, 0), { passive: true });
   }
 
   // ---- スクロール出現 ----
@@ -369,7 +603,7 @@
     });
   }
 
-  window.NexsistMotion = { nodeCount, createNodes, stepNodes, linksFor, segmentHitsRect, resizeNodes, startNet, setupReveal, watchReduce, setupMotionToggle };
+  window.NexsistMotion = { nodeCount, createNodes, stepNodes, kickNodes, createSparks, gatherAt, playIntro, INTRO, linksFor, segmentHitsRect, resizeNodes, startNet, setupReveal, watchReduce, setupMotionToggle };
 
   document.addEventListener("DOMContentLoaded", () => {
     const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -377,7 +611,15 @@
     const canvas = document.querySelector(".hero-net");
     const net = canvas ? startNet(canvas, { reduce }) : null;
     setupReveal(document, { reduce });
-    setupMotionToggle(document.querySelector(".motion-toggle"), net);
+    const toggle = document.querySelector(".motion-toggle");
+    setupMotionToggle(toggle, net);
+    if (net && net.canAnimate) {
+      const hero = canvas.parentElement;
+      const intro = playIntro(hero, net);
+      setupTilt(hero, net);
+      // 登場の途中で「止める」を押したら、すぐ完成形にする
+      if (toggle) toggle.addEventListener("click", () => intro.stop(), { once: true });
+    }
     if (!reduce) watchReduce(mq, net, document);
   });
 })();

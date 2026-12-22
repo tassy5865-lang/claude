@@ -22,7 +22,7 @@ test('form contract is unchanged', () => {
 
 test('csp and external resources unchanged', () => {
   assert.ok(html.includes(CSP_CURRENT));
-  const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+  const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1].replace(/\?v=\d+$/, ''));
   assert.deepEqual(srcs, ['main.js', 'motion.js']); // どちらも同じサイト内のファイル(外部スクリプトなし)
   const imgs = [...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(imgs.length > 0);
@@ -220,7 +220,7 @@ test('services show example combinations of requests', () => {
 test('hero has a decorative network canvas', () => {
   const hero = html.match(/<section id="hero"[\s\S]*?<\/section>/)[0];
   assert.match(hero, /<canvas class="hero-net" aria-hidden="true"><\/canvas>/);
-  assert.match(html, /<script src="motion.js" defer><\/script>/);
+  assert.match(html, /<script src="motion.js(\?v=\d+)?" defer><\/script>/);
 });
 
 test('hero canvas never blocks touch scrolling', () => {
@@ -387,4 +387,25 @@ test('AI-OCR card warns that data goes to Google AI and asks for sample data', (
   const card = html.match(/<h3>AI-OCR<\/h3>[\s\S]*?<\/article>/)[0];
   assert.match(card, /Googleの/);
   assert.match(card, /サンプルデータ/);
+});
+
+// ---- ヒーローのロゴ演出 (2026-12-22) ----
+test('hero logo is decorative, inline and shares one shape with the header', () => {
+  const hero = html.match(/<section id="hero"[\s\S]*?<\/section>/)[0];
+  assert.match(hero, /<div class="hero-brand" aria-hidden="true">/);
+  assert.equal((html.match(/id="nx-n"/g) || []).length, 1);
+  assert.equal((html.match(/id="nx-swoosh"/g) || []).length, 1);
+  assert.ok((html.match(/href="#nx-n"/g) || []).length >= 2, 'ヘッダーとヒーローで同じ形を使う');
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'id の重複なし');
+  for (const [, ref] of html.matchAll(/(?:url\(#|<use href="#)([\w-]+)/g)) assert.ok(ids.includes(ref), ref);
+});
+
+test('hero logo rests in its finished form and loops only while live', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  // 隠すのは keyframes の from だけ。素のルールで opacity:0 にすると、動かない環境でロゴが消える
+  for (const [rule] of css.matchAll(/^\.(?:mark|hero-brand)[^{@]*\{[^}]*\}/gm)) assert.doesNotMatch(rule, /opacity:\s*0\s*;/, rule);
+  assert.match(css, /\.mark-signal, \.mark-dot circle \{ animation-play-state: paused; \}/);
+  assert.match(css, /\.hero\.is-live \.mark-signal, \.hero\.is-live \.mark-dot circle \{ animation-play-state: running; \}/);
+  assert.match(css, /\.hero\.no-intro \.mark-pen/);
 });
